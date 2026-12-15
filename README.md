@@ -2,13 +2,14 @@
 
 Plugin de WordPress para agendar horas con varios profesionales y servicios. La hora se paga en el checkout de WooCommerce y solo queda confirmada cuando el pago se aprueba.
 
-Versión actual: **2.0.0** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
+Versión actual: **2.1.0** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
 
 ## Qué hace
 
 - Profesionales y servicios ilimitados, con precio, duración y pausa por servicio.
 - Horario fijo por profesional, semanas puntuales distintas, vacaciones y días cerrados.
 - Reserva en pasos: servicio, profesional (si hay más de uno), día y hora, datos y pago.
+- Pago directo: del formulario de la agenda al medio de pago, sin pasar por el checkout ni pedir los datos dos veces. Se puede desactivar en **Reservas › Ajustes**.
 - La hora queda retenida mientras se paga y se libera sola si no se completa.
 - Oculta los medios sin cobro inmediato (contra entrega, transferencia) solo cuando hay una hora en el carro.
 - Correos editables para el cliente, el profesional y el administrador, con recordatorio.
@@ -33,6 +34,14 @@ Si el sitio tenía la versión anterior (`ama-reservas`), al activar este plugin
 | `[nodo_reservas profesional="2"]` | Solo un profesional |
 | `[nodo_reservas marco="si"]` | Con tarjeta propia |
 | `/pagina/?servicio=3` | Agenda completa con ese servicio ya elegido |
+
+## Pago directo
+
+Al pulsar **Pagar** se crea el pedido con el creador de WooCommerce y se envía al medio de pago. Excepciones:
+
+- Si el carro también lleva productos, se usa el checkout normal para pedir el despacho.
+- Si el medio muestra su propio formulario o el banco no responde, se usa la página de pago del pedido, que no vuelve a pedir datos personales.
+- En este modo no se aplican cupones ni campos extra del checkout (RUT, factura). Para usarlos hay que desactivarlo.
 
 ## Apariencia
 

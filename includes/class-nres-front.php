@@ -64,6 +64,7 @@ class NRES_Front {
 
 		wp_enqueue_script( 'nres-front' );
 
+		$directo = (bool) NRES_Datos::ajuste( 'pago_directo' );
 		$usuario = wp_get_current_user();
 		$config  = array(
 			'css'           => file_get_contents( NRES_DIR . 'assets/front.css' ), // Va junto al bloque: no hay parpadeo sin estilos.
@@ -72,6 +73,11 @@ class NRES_Front {
 			'servicios'     => $servicios,
 			'profesionales' => (object) $profesionales,
 			'fijo'          => (bool) $atts['servicio'], // Shortcode de un solo servicio: no hay nada que elegir.
+			'pagos'         => $directo ? array_values( array_map( function ( $g ) {
+				return array( 'id' => $g->id, 'titulo' => wp_strip_all_tags( $g->get_title() ) );
+			}, NRES_Woo::pagos() ) ) : array(),
+			'directo'       => $directo,
+			'terminos'      => $directo && wc_terms_and_conditions_checkbox_enabled() ? get_permalink( wc_terms_and_conditions_page_id() ) : '',
 			'retencion'     => (int) NRES_Datos::ajuste( 'retencion' ),
 			'hoy'           => current_time( 'Y-m-d' ),
 			'ultimo'        => current_datetime()->modify( '+' . max( 1, (int) NRES_Datos::ajuste( 'max_dias' ) ) . ' days' )->format( 'Y-m-d' ),
@@ -165,6 +171,24 @@ class NRES_Front {
 		if ( strlen( preg_replace( '/\D/', '', $cliente['telefono'] ) ) < 8 ) {
 			$errores['telefono'] = 'Escribe un teléfono de al menos 8 dígitos.';
 		}
+		$directo = (bool) NRES_Datos::ajuste( 'pago_directo' );
+		$medio   = '';
+		if ( $directo ) {
+			$pagos = NRES_Woo::pagos();
+			$medio = $campo( 'pago' );
+			if ( ! isset( $pagos[ $medio ] ) ) {
+				$medio = 1 === count( $pagos ) ? (string) key( $pagos ) : '';
+			}
+			if ( '' === $medio && $s->precio > 0 ) {
+				if ( ! $pagos ) {
+					wp_send_json_error( array( 'mensaje' => 'En este momento no podemos recibir pagos en línea. Contáctanos para agendar.' ), 503 );
+				}
+				$errores['pago'] = 'Elige cómo quieres pagar.';
+			}
+			if ( wc_terms_and_conditions_checkbox_enabled() && '1' !== $campo( 'acepta' ) ) {
+				$errores['acepta'] = 'Marca esta casilla para continuar.';
+			}
+		}
 		if ( $errores ) {
 			wp_send_json_error( array( 'mensaje' => 'Revisa los datos marcados.', 'campos' => $errores ), 422 );
 		}
@@ -188,18 +212,18 @@ class NRES_Front {
 			wp_send_json_error( array( 'mensaje' => $id->get_error_message(), 'codigo' => $id->get_error_code() ), 409 );
 		}
 
-		// Adelanta los datos del checkout, sin pisar los que la persona ya tenga guardados.
+		// Adelanta los datos del checkout. Con cuenta iniciada no se pisan los que ya tenga guardados.
 		$c      = WC()->customer;
 		$partes = preg_split( '/\s+/', $cliente['nombre'], 2 );
 		if ( $c ) {
-			if ( ! $c->get_billing_first_name() ) {
+			if ( ! is_user_logged_in() || ! $c->get_billing_first_name() ) {
 				$c->set_billing_first_name( $partes[0] );
 				$c->set_billing_last_name( $partes[1] ?? '' );
 			}
-			if ( ! $c->get_billing_email() ) {
+			if ( ! is_user_logged_in() || ! $c->get_billing_email() ) {
 				$c->set_billing_email( $cliente['email'] );
 			}
-			if ( ! $c->get_billing_phone() ) {
+			if ( ! is_user_logged_in() || ! $c->get_billing_phone() ) {
 				$c->set_billing_phone( $cliente['telefono'] );
 			}
 			$c->save();
@@ -214,6 +238,11 @@ class NRES_Front {
 			wp_send_json_error( array( 'mensaje' => 'No se pudo pasar al pago. Inténtalo de nuevo.' ), 500 );
 		}
 		wc_clear_notices();
-		wp_send_json_success( array( 'ir' => wc_get_checkout_url() ) );
+		$ir = $directo ? NRES_Woo::pagar_directo( $cliente, $medio ) : wc_get_checkout_url();
+		if ( is_wp_error( $ir ) ) {
+			wc_clear_notices();
+			wp_send_json_error( array( 'mensaje' => wp_strip_all_tags( $ir->get_error_message() ) ), 500 );
+		}
+		wp_send_json_success( array( 'ir' => $ir ) );
 	}
 }

@@ -100,8 +100,8 @@
 			ev.preventDefault();
 			if (e.enviando) return;
 			var f = ev.target;
-			['nombre', 'email', 'telefono', 'comentario'].forEach(function (k) { e.datos[k] = f.elements[k].value; });
-			var cuerpo = new URLSearchParams({ servicio: e.servicio.id, profesional: e.profesional || 0, dia: e.dia, hora: e.hora, nombre: e.datos.nombre, email: e.datos.email, telefono: e.datos.telefono, comentario: e.datos.comentario, sitio_web: f.elements.sitio_web.value });
+			['nombre', 'email', 'telefono', 'comentario'].forEach(function (k) { if (f.elements[k]) e.datos[k] = f.elements[k].value; });
+			var cuerpo = new URLSearchParams({ servicio: e.servicio.id, profesional: e.profesional || 0, dia: e.dia, hora: e.hora, nombre: e.datos.nombre, email: e.datos.email, telefono: e.datos.telefono, comentario: e.datos.comentario || '', pago: e.datos.pago || '', acepta: e.datos.acepta ? '1' : '', sitio_web: f.elements.sitio_web.value });
 			e.enviando = true; e.error = ''; e.campos = {};
 			pintar();
 			fetch(cfg.urlReservar, { method: 'POST', body: cuerpo, credentials: 'same-origin' })
@@ -209,13 +209,13 @@
 			}))];
 		}
 
-		function pie(boton) {
+		function pie(boton, sinTotal) {
 			var p = e.profesional ? cfg.profesionales[e.profesional].nombre : '';
 			return h('footer', { class: 'nres-pie' },
 				h('div', { class: 'nres-res', 'aria-live': 'polite' },
 					h('strong', {}, e.servicio.nombre + (p ? ' con ' + p : '')),
 					h('span', {}, e.hora ? fechaLarga(e.dia) + ', ' + e.hora : duracion(e.servicio.duracion))),
-				h('span', { class: 'nres-total' }, e.servicio.precio),
+				!sinTotal && h('span', { class: 'nres-total' }, e.servicio.precio),
 				boton);
 		}
 
@@ -235,15 +235,53 @@
 			return h('div', { class: 'nres-campo nres-campo-' + nombre }, h('label', { for: id }, etiqueta), control, mal && h('p', { class: 'nres-mal', id: id + '-e' }, mal));
 		}
 
+		// El aviso rojo desaparece en cuanto la persona corrige ese dato.
+		function corregir(ev) {
+			var bloque = ev.target.closest('.nres-campo, .nres-pagos, .nres-terminos'), aviso = bloque && bloque.querySelector('.nres-mal');
+			if (!aviso) return;
+			aviso.remove();
+			bloque.querySelectorAll('[aria-invalid]').forEach(function (x) { x.removeAttribute('aria-invalid'); });
+			delete e.campos[ev.target.name];
+		}
+
+		// Con un solo medio no hay nada que elegir: se avisa a dónde va.
+		function pagos() {
+			if (e.servicio.gratis || !cfg.pagos.length) return null;
+			if (cfg.pagos.length === 1) return null;
+			return h('fieldset', { class: 'nres-pagos' }, h('legend', {}, '¿Cómo quieres pagar?'), cfg.pagos.map(function (p) {
+				var r = h('input', { type: 'radio', name: 'pago', value: p.id, 'aria-invalid': e.campos.pago ? 'true' : null });
+				r.checked = e.datos.pago === p.id;
+				r.addEventListener('change', function () { e.datos.pago = p.id; });
+				return h('label', { class: 'nres-pago' }, r, h('span', {}, p.titulo));
+			}), e.campos.pago && h('p', { class: 'nres-mal' }, e.campos.pago));
+		}
+
+		function terminos() {
+			if (!cfg.terminos) return null;
+			var c = h('input', { type: 'checkbox', name: 'acepta', value: '1', 'aria-invalid': e.campos.acepta ? 'true' : null });
+			c.checked = !!e.datos.acepta;
+			c.addEventListener('change', function () { e.datos.acepta = c.checked; });
+			return h('div', { class: 'nres-terminos' }, h('label', {}, c, h('span', {}, 'Acepto los ', h('a', { href: cfg.terminos, target: '_blank', rel: 'noopener' }, 'términos y condiciones'))), e.campos.acepta && h('p', { class: 'nres-mal' }, e.campos.acepta));
+		}
+
+		function notaPago() {
+			if (e.servicio.gratis) return 'Te enviaremos la confirmación a tu correo.';
+			if (!cfg.directo) return 'Te guardamos la hora ' + cfg.retencion + ' minutos mientras pagas. Queda confirmada cuando se aprueba el pago.';
+			return 'Al pulsar Pagar irás a ' + (cfg.pagos.length === 1 ? cfg.pagos[0].titulo : 'la página de pago') + '. Tienes ' + cfg.retencion + ' minutos para completarlo y te llegará la confirmación por correo.';
+		}
+
 		function vistaDatos() {
-			return [cabecera('Tus datos'), h('form', { class: 'nres-form', novalidate: true, on: { submit: enviar } },
+			var comentario = e.conComentario || e.datos.comentario
+				? campo('comentario', 'Comentario para el profesional (opcional)', 'textarea', { rows: 3, maxlength: 1000 })
+				: h('button', { type: 'button', class: 'nres-enlace', on: { click: function () { e.conComentario = true; pintar(); app.querySelector('[name=comentario]').focus(); } } }, '+ Agregar un comentario');
+			return [cabecera('Tus datos'), h('form', { class: 'nres-form', novalidate: true, on: { submit: enviar, input: corregir } },
 				campo('nombre', 'Nombre y apellido', 'text', { autocomplete: 'name', maxlength: 190 }),
 				campo('email', 'Correo', 'email', { autocomplete: 'email', maxlength: 190 }),
 				campo('telefono', 'Teléfono', 'tel', { autocomplete: 'tel', maxlength: 60 }),
-				campo('comentario', 'Comentario para el profesional (opcional)', 'textarea', { rows: 3, maxlength: 1000 }),
+				comentario, pagos(), terminos(),
 				h('div', { class: 'nres-trampa', 'aria-hidden': 'true' }, h('label', {}, 'Sitio web', h('input', { name: 'sitio_web', tabindex: '-1', autocomplete: 'off' }))),
-				h('p', { class: 'nres-suave' }, 'Te guardamos la hora ' + cfg.retencion + ' minutos mientras ' + (e.servicio.gratis ? 'terminas.' : 'pagas. Queda confirmada cuando se aprueba el pago.')),
-				pie(h('button', { type: 'submit', class: 'nres-boton nres-enviar', disabled: e.enviando }, e.enviando ? 'Un momento…' : e.servicio.gratis ? 'Confirmar hora' : 'Ir a pagar')))];
+				h('p', { class: 'nres-suave' }, notaPago()),
+				pie(h('button', { type: 'submit', class: 'nres-boton nres-enviar', disabled: e.enviando }, e.enviando ? 'Un momento…' : e.servicio.gratis ? 'Confirmar hora' : cfg.directo ? 'Pagar ' + e.servicio.precio : 'Ir a pagar'), cfg.directo && !e.servicio.gratis))];
 		}
 
 		function pintar(foco) {

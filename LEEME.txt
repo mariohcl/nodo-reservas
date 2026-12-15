@@ -1,4 +1,4 @@
-Nodo Reservas 2.0.0
+Nodo Reservas 2.1.0
 Agenda de horas con varios profesionales y servicios, pagada por WooCommerce.
 
 INSTALAR
@@ -18,7 +18,9 @@ SHORTCODE
 /pagina/?servicio=3              abre la agenda con ese servicio ya elegido
 
 CÓMO SE COBRA
-- Al pulsar "Ir a pagar" la hora queda retenida 15 minutos (ajustable) y se pasa al checkout.
+- Al pulsar "Pagar" la hora queda retenida 15 minutos (ajustable) y se va directo al banco, sin pasar por el checkout.
+- Si el carro también lleva productos, se pasa por el checkout para pedir el despacho.
+- En Reservas > Ajustes se puede volver al checkout normal (por ejemplo, para pedir RUT o usar cupones).
 - Pago aprobado (pedido En proceso o Completado): hora confirmada y correos enviados.
 - Sin pago en el plazo: la hora se libera sola.
 - Pedido cancelado o reembolsado por completo: la hora se libera y se avisa.

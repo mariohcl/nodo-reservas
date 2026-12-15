@@ -1017,7 +1017,7 @@ class NRES_Admin {
 		}
 		echo '<p class="description">Solo afecta a compras que incluyen una hora. La tienda sigue igual.</p></td></tr>';
 		$num( 'retencion', 'Guardar la hora mientras se paga', 'minutos', 'Si no paga en ese plazo, la hora se libera sola.', 5, 120 );
-		echo '<tr><th>Compra</th><td><label class="nres-check"><input type="checkbox" name="una_por_compra" value="1"' . checked( $a['una_por_compra'], 1, false ) . '> Una sola hora por compra (si elige otra, reemplaza la anterior)</label><label class="nres-check"><input type="checkbox" name="checkout_simple" value="1"' . checked( $a['checkout_simple'], 1, false ) . '> No pedir dirección cuando solo se compra una hora</label></td></tr></tbody></table>';
+		echo '<tr><th>Compra</th><td><label class="nres-check"><input type="checkbox" name="una_por_compra" value="1"' . checked( $a['una_por_compra'], 1, false ) . '> Una sola hora por compra (si elige otra, reemplaza la anterior)</label><label class="nres-check"><input type="checkbox" name="pago_directo" value="1"' . checked( $a['pago_directo'], 1, false ) . '> Pagar directo desde la agenda, sin pasar por el checkout</label><label class="nres-check"><input type="checkbox" name="checkout_simple" value="1"' . checked( $a['checkout_simple'], 1, false ) . '> Si se pasa por el checkout, no pedir dirección cuando solo se compra una hora</label><p class="description">Pagar directo evita escribir los datos dos veces. Desmárcalo solo si necesitas pedir algo más en el checkout, como RUT para factura o un cupón.</p></td></tr></tbody></table>';
 
 		echo '<h2>Agenda</h2><table class="form-table"><tbody>';
 		$opciones = array( '0' => 'Sin mínimo: hasta que empiece la hora' );
@@ -1063,6 +1063,7 @@ class NRES_Admin {
 		NRES_Datos::guardar_ajustes( array(
 			'retencion'        => $n( 'retencion', 5, 120 ),
 			'una_por_compra'   => empty( $_POST['una_por_compra'] ) ? 0 : 1,
+			'pago_directo'     => empty( $_POST['pago_directo'] ) ? 0 : 1,
 			'checkout_simple'  => empty( $_POST['checkout_simple'] ) ? 0 : 1,
 			'anticipacion'     => min( 720, max( 0, (float) self::txt( 'anticipacion' ) ) ),
 			'max_dias'         => $n( 'max_dias', 1, 365 ),

@@ -211,13 +211,81 @@ class NRES_Woo {
 		return $hay_hora ? array_diff_key( $gateways, array_flip( (array) NRES_Datos::ajuste( 'pagos_bloqueados' ) ) ) : $gateways;
 	}
 
+	/** Medios con que se puede pagar una hora. @return WC_Payment_Gateway[] */
+	public static function pagos() {
+		return array_diff_key( WC()->payment_gateways()->get_available_payment_gateways(), array_flip( (array) NRES_Datos::ajuste( 'pagos_bloqueados' ) ) );
+	}
+
+	private static function solo_horas() {
+		$horas = count( self::reservas_en_carro() );
+		return $horas && count( WC()->cart->get_cart() ) === $horas;
+	}
+
+	/**
+	 * Crea el pedido con los datos de la agenda y lo envía al medio de pago, sin mostrar el checkout.
+	 * Usa el mismo creador de pedidos de WooCommerce, así corren impuestos, correos y demás plugins.
+	 *
+	 * @return string|WP_Error Dirección a la que debe ir el cliente.
+	 */
+	public static function pagar_directo( array $cliente, $medio ) {
+		if ( ! self::solo_horas() ) {
+			return wc_get_checkout_url(); // Lleva también productos: hay que pedir los datos de despacho.
+		}
+		wc_maybe_define_constant( 'WOOCOMMERCE_CHECKOUT', true );
+		WC()->cart->calculate_totals();
+
+		$partes = preg_split( '/\s+/', $cliente['nombre'], 2 );
+		$datos  = array(
+			'payment_method'     => $medio,
+			'billing_first_name' => $partes[0],
+			'billing_last_name'  => $partes[1] ?? '',
+			'billing_email'      => $cliente['email'],
+			'billing_phone'      => $cliente['telefono'],
+			'billing_country'    => WC()->countries->get_base_country(),
+			'order_comments'     => '',
+			'ship_to_different_address' => false,
+			'terms'              => 1,
+		);
+		$id    = WC()->checkout()->create_order( $datos );
+		$order = is_wp_error( $id ) ? null : wc_get_order( $id );
+		if ( ! $order ) {
+			return is_wp_error( $id ) ? $id : new WP_Error( 'pedido', 'No se pudo crear el pedido. Inténtalo de nuevo.' );
+		}
+		do_action( 'woocommerce_checkout_order_processed', $order->get_id(), $datos, $order );
+
+		if ( ! $order->needs_payment() ) {
+			$order->payment_complete();
+			wc_empty_cart();
+			return $order->get_checkout_order_received_url();
+		}
+
+		WC()->session->set( 'order_awaiting_payment', $order->get_id() );
+		WC()->session->save_data();
+
+		// Página de pago de WooCommerce: ya no pide datos personales, solo el medio. Sirve de respaldo
+		// para medios que muestran su propio formulario (tarjeta en el sitio) o si el banco no responde.
+		$respaldo = $order->get_checkout_payment_url();
+		$gateway  = self::pagos()[ $medio ] ?? null;
+		if ( ! $gateway || $gateway->has_fields ) {
+			return $respaldo;
+		}
+		try {
+			$r = $gateway->process_payment( $order->get_id() );
+			$r = is_array( $r ) ? apply_filters( 'woocommerce_payment_successful_result', $r, $order->get_id() ) : array();
+		} catch ( Throwable $ex ) {
+			wc_get_logger()->error( $ex->getMessage(), array( 'source' => 'nodo-reservas' ) );
+			$r = array();
+		}
+		$url = 'success' === ( $r['result'] ?? '' ) ? (string) ( $r['redirect'] ?? '' ) : '';
+		return preg_match( '#^(https?:)?/#i', $url ) ? $url : $respaldo;
+	}
+
 	/** Si la compra es solo de horas, no se piden datos de despacho. */
 	public static function simplificar_checkout( $campos ) {
 		if ( ! NRES_Datos::ajuste( 'checkout_simple' ) || ! WC()->cart ) {
 			return $campos;
 		}
-		$horas = count( self::reservas_en_carro() );
-		if ( ! $horas || count( WC()->cart->get_cart() ) !== $horas ) {
+		if ( ! self::solo_horas() ) {
 			return $campos;
 		}
 		foreach ( array( 'company', 'address_1', 'address_2', 'city', 'state', 'postcode' ) as $c ) {

@@ -161,6 +161,7 @@ class NRES_Datos {
 			'max_dias'           => 60,     // hasta cuántos días a futuro se puede reservar.
 			'retencion'          => 15,     // minutos que se guarda la hora mientras se paga.
 			'una_por_compra'     => 1,
+			'pago_directo'       => 1,      // del formulario de la agenda directo al banco, sin pasar por el checkout.
 			'checkout_simple'    => 1,
 			'pagos_bloqueados'   => array( 'cod', 'cheque', 'bacs' ),
 			'color'              => '',     // vacío = color primario del tema.
