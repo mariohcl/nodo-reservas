@@ -1,0 +1,101 @@
+/* Nodo Reservas. Vive dentro del shadow DOM de .nres: el tema no puede alterarla.
+   Desde el custom.css del tema se ajusta con variables, por ejemplo:
+   .nres { --nres-color: #7b4a99; --nres-tinta: #3e2a4a; --nres-linea: #eadce3; } */
+:host {
+	all: initial;
+	display: block;
+	--c: var(--nres-color, var(--fs-color-primary, var(--primary-color, #7b4a99)));
+	--tinta: var(--nres-tinta, #2b2833);
+	--suave: var(--nres-suave, #666170);
+	--linea: var(--nres-linea, #e2dfe6);
+	--fondo: color-mix(in srgb, var(--c) 9%, #fff);
+	font-family: var(--nres-fuente, sans-serif);
+	font-size: 16px; line-height: 1.45; color: var(--tinta); background: #fff;
+	scroll-margin-top: 130px;
+}
+:host([data-marco]) { padding: 26px; border-radius: 18px; border: 1px solid var(--linea); box-sizing: border-box; }
+*, *::before { box-sizing: border-box; }
+p, h3, h4 { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; margin: 0; }
+button { padding: 0; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; transition: background-color .15s, border-color .15s; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--c) 45%, transparent); outline-offset: 2px; }
+.nres-app { container-type: inline-size; }
+
+.nres-cab { margin-bottom: 18px; }
+.nres-cab-fila { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 10px; }
+.nres-titulo { font-family: var(--nres-titulos, inherit); font-size: 18px; font-weight: 700; line-height: 1.3; outline: 0; }
+.nres-volver, .nres-flecha { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--linea); font-size: 22px; line-height: 1; padding-bottom: 3px; }
+.nres-volver:hover:not(:disabled), .nres-flecha:hover:not(:disabled) { border-color: var(--c); color: var(--c); }
+.nres-flecha:disabled { opacity: .35; }
+.nres-avance { display: flex; gap: 4px; }
+.nres-avance span { flex: 1; height: 3px; border-radius: 2px; background: var(--linea); }
+.nres-avance .listo { background: var(--c); }
+
+.nres-suave { color: var(--suave); font-size: 15px; }
+.nres-aviso { margin-bottom: 16px; padding: 11px 14px; border-radius: 8px; background: #fdeeee; color: #8c1f1f; font-size: 15px; }
+
+.nres-grupo { margin: 18px 0 8px; font-size: 15px; font-weight: 600; color: var(--suave); }
+.nres-cab + .nres-grupo { margin-top: 0; }
+.nres-lista { display: grid; gap: 8px; }
+.nres-opcion { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 16px; border: 1px solid var(--linea); }
+.nres-opcion:hover, .nres-opcion[aria-pressed="true"] { border-color: var(--c); background: var(--fondo); }
+.nres-op-cuerpo { flex: 1; min-width: 0; }
+.nres-op-cuerpo > span { display: block; }
+.nres-op-nombre { font-weight: 600; }
+.nres-op-desc, .nres-op-meta { color: var(--suave); font-size: 15px; }
+.nres-op-lado { display: grid; gap: 2px; text-align: right; white-space: nowrap; }
+.nres-op-precio { font-size: 17px; font-weight: 700; }
+.nres-op-ver { color: var(--c); font-size: 15px; font-weight: 600; }
+.nres-foto { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--fondo); color: var(--c); font-weight: 600; }
+
+.nres-fecha { display: grid; gap: 18px; }
+.nres-cal-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.nres-sem, .nres-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+.nres-sem { margin-bottom: 4px; color: var(--suave); font-size: 14px; }
+.nres-dia { display: grid; place-items: center; height: 42px; background: var(--fondo); color: var(--c); font-weight: 600; }
+.nres-dia:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 20%, #fff); }
+.nres-dia:disabled { background: none; color: #a79fad; font-weight: 400; }
+.nres-dia.hoy { box-shadow: inset 0 0 0 1px var(--linea); }
+.nres-dia[aria-pressed="true"]:not(:disabled) { background: var(--c); color: #fff; }
+.nres-cal.cargando .nres-dias { opacity: .5; }
+.nres-horas-dia { margin-bottom: 8px; font-weight: 600; }
+.nres-horas-dia::first-letter { text-transform: uppercase; }
+.nres-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.nres-hora { padding: 9px 4px; border: 1px solid var(--linea); font-size: 15px; text-align: center; font-variant-numeric: tabular-nums; }
+.nres-hora:hover { border-color: var(--c); background: var(--fondo); }
+.nres-hora[aria-pressed="true"] { border-color: var(--c); background: var(--c); color: #fff; }
+
+.nres-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0; }
+.nres-form > * { min-width: 0; }
+.nres-campo-nombre, .nres-campo-comentario, .nres-form > .nres-suave, .nres-form > .nres-pie { grid-column: 1 / -1; }
+.nres-campo label { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 600; }
+.nres-campo input, .nres-campo textarea { display: block; width: 100%; padding: 10px 12px; border: 1px solid #c6bacb; border-radius: 8px; background: #fff; }
+.nres-campo textarea { resize: vertical; }
+.nres-campo [aria-invalid] { border-color: #b3261e; }
+.nres-mal { margin-top: 4px; color: #8c1f1f; font-size: 14px; }
+.nres-trampa { position: absolute; left: -9999px; height: 1px; overflow: hidden; }
+
+.nres-pie { display: flex; align-items: center; gap: 12px 18px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linea); }
+.nres-form .nres-pie { margin-top: 2px; }
+.nres-res { flex: 1; min-width: 0; font-size: 15px; }
+.nres-res > * { display: block; }
+.nres-res strong { font-weight: 600; }
+.nres-res span { color: var(--suave); }
+.nres-total { font-size: 19px; font-weight: 700; white-space: nowrap; }
+.nres-boton { padding: 12px 24px; background: var(--c); color: #fff; font-weight: 700; text-align: center; white-space: nowrap; }
+.nres-boton:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 86%, #000); }
+.nres-boton:disabled { opacity: .45; }
+
+/* Según el ancho del bloque, no de la pantalla. */
+@container (min-width: 760px) {
+	.nres-fecha { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 32px; }
+}
+@container (max-width: 439px) {
+	.nres-sem, .nres-dias { gap: 4px; }
+	.nres-horas { grid-template-columns: 1fr 1fr; }
+	.nres-form { grid-template-columns: minmax(0, 1fr); }
+	.nres-pie { flex-wrap: wrap; }
+	.nres-boton { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { button { transition: none; } }

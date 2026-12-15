@@ -1,0 +1,44 @@
+.nres-admin .nres-filtros { margin: 14px 0; }
+.nres-admin .nres-tabla td { vertical-align: middle; }
+.nres-admin .nres-dia th { background: #f0f0f1; font-weight: 600; }
+.nres-admin .nres-hora { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nres-admin .nres-acciones { text-align: right; white-space: nowrap; }
+.nres-admin .nres-acciones form { display: inline-block; margin-left: 6px; }
+.nres-admin .nres-vacio { padding: 28px; background: #fff; border: 1px solid #c3c4c7; }
+.nres-admin .nres-estado { display: inline-block; padding: 2px 9px; border-radius: 4px; background: #f0f0f1; }
+.nres-admin .nres-estado.confirmada { background: #d9f0dd; color: #0a4b1c; }
+.nres-admin .nres-estado.pendiente { background: #fcf0d3; color: #6b4a00; }
+.nres-admin .nres-estado.conflicto { background: #fbdfdf; color: #8a1f11; }
+.nres-admin .nres-check { display: block; margin-bottom: 7px; }
+.nres-admin .nres-foto-campo img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+.nres-admin .nres-foto-campo [hidden] { display: none; }
+.nres-admin input.nres-color { width: 100px; }
+@media (max-width: 782px) { .nres-admin .nres-tabla { display: block; overflow-x: auto; } }
+.nres-admin .nres-correo { max-width: 820px; margin-bottom: 8px; padding: 0 16px; background: #fff; border: 1px solid #c3c4c7; }
+.nres-admin .nres-correo summary { padding: 12px 0; cursor: pointer; }
+.nres-admin .nres-secciones { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 18px; padding: 6px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.nres-admin .nres-secciones a { padding: 8px 16px; border-radius: 4px; color: #2c3338; font-size: 14px; text-decoration: none; }
+.nres-admin .nres-secciones a:hover { background: #f0f0f1; }
+.nres-admin .nres-secciones .activa { background: #2271b1; color: #fff; }
+.nres-admin .nres-volver { display: inline-block; margin-bottom: 6px; font-size: 14px; text-decoration: none; }
+.nres-admin h1.wp-heading-inline { display: inline-block; }
+.nres-admin .nres-volver + h1 { display: block; }
+.nres-admin .nres-intro { max-width: 820px; margin: 16px 0; font-size: 14px; }
+.nres-admin .nres-nav-semana { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 16px 0 12px; }
+.nres-admin .nres-nav-semana strong { min-width: 240px; text-align: center; font-size: 15px; }
+.nres-admin .nres-nav-semana span { display: block; color: #50575e; font-size: 13px; font-weight: 400; }
+.nres-admin .nres-semana { max-width: 980px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; }
+.nres-admin .nres-fila-dia { display: flex; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #f0f0f1; }
+.nres-admin .nres-fila-dia:last-child { border-bottom: 0; }
+.nres-admin .nres-atiende { flex: none; width: 130px; padding-top: 6px; font-size: 14px; }
+.nres-admin .nres-dia-cuerpo { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 32px; }
+.nres-admin .nres-tramos { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.nres-admin .nres-tramos:empty { display: none; }
+.nres-admin .nres-tramos:empty ~ .nres-agregar, .nres-admin .nres-tramos:not(:empty) ~ .nres-no { display: none; }
+.nres-admin .nres-no { color: #646970; }
+.nres-admin .nres-ve { flex-basis: 100%; margin: 0; color: #50575e; }
+.nres-admin .nres-ve:empty { display: none; }
+.nres-admin .nres-quitar { color: #b32d2e; }
+.nres-admin .nres-bloqueo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; padding: 10px 14px; max-width: 980px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; box-sizing: border-box; }
+.nres-admin .nres-otra { margin-right: 12px; }
+@media (max-width: 600px) { .nres-admin .nres-fila-dia { flex-direction: column; } }

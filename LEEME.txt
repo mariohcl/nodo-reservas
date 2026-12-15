@@ -1,0 +1,38 @@
+Nodo Reservas 2.0.0
+Agenda de horas con varios profesionales y servicios, pagada por WooCommerce.
+
+INSTALAR
+1. Plugins > Añadir nuevo > Subir plugin > nodo-reservas.zip > Activar. Amelia puede seguir activa mientras pruebas.
+2. Ajustes > Generales: la zona horaria debe ser "Santiago".
+3. Reservas > Ajustes: "Importar desde Amelia" y revisar los medios de pago permitidos.
+4. Reservas > Servicios y Reservas > Profesionales: completar precios, quién hace qué y horarios.
+5. Cambiar el shortcode de Amelia por [nodo_reservas].
+6. Hacer una compra real de bajo monto y reembolsarla antes de anunciarlo.
+7. El día del cambio: volver a pulsar "Importar desde Amelia" (trae solo lo nuevo) y desactivar Amelia.
+
+SHORTCODE
+[nodo_reservas]                   agenda completa
+[nodo_reservas servicio="3"]      un solo servicio
+[nodo_reservas profesional="2"]   un solo profesional
+[nodo_reservas marco="si"]        con tarjeta propia (si la página no trae una)
+/pagina/?servicio=3              abre la agenda con ese servicio ya elegido
+
+CÓMO SE COBRA
+- Al pulsar "Ir a pagar" la hora queda retenida 15 minutos (ajustable) y se pasa al checkout.
+- Pago aprobado (pedido En proceso o Completado): hora confirmada y correos enviados.
+- Sin pago en el plazo: la hora se libera sola.
+- Pedido cancelado o reembolsado por completo: la hora se libera y se avisa.
+- Pago que llega tarde con la hora ya tomada: se avisa al administrador y aparece en rojo en la agenda.
+- Cancelar una hora en la agenda NO devuelve el dinero: eso se hace en el pedido.
+
+HORARIOS
+- Horario de siempre: Profesionales > Horarios; se repite todas las semanas.
+- Semana distinta: Profesionales > Horarios > Cambiar una semana. Reemplaza al habitual solo en esos días.
+- Los bloqueos (vacaciones, días cerrados) mandan sobre ambos.
+
+NOTAS
+- El producto oculto "Reserva de hora" es interno. No borrarlo.
+- El recordatorio usa WP-Cron: necesita visitas al sitio o un cron del hosting.
+- Al desactivar o borrar el plugin, los datos quedan en la base de datos (tablas wp_nres_*).
+- El tema no puede alterar la agenda. Colores desde custom.css:
+  .nres { --nres-color: #7b4a99; --nres-tinta: #3e2a4a; --nres-suave: #6f6177; --nres-linea: #e2d8e6; }

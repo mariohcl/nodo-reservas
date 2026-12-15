@@ -1,0 +1,274 @@
+/* Nodo Reservas — agenda pública.
+   Se dibuja dentro de un shadow DOM: los estilos del tema no entran y los de la agenda no salen. */
+(function () {
+	'use strict';
+
+	var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+	var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+	// Crea un elemento. Los textos siempre van como nodos de texto, nunca como HTML.
+	function h(tag, attrs) {
+		var el = document.createElement(tag);
+		Object.keys(attrs || {}).forEach(function (k) {
+			var v = attrs[k];
+			if (v === false || v === null || v === undefined) return;
+			if (k === 'on') Object.keys(v).forEach(function (e) { el.addEventListener(e, v[e]); });
+			else el.setAttribute(k, v === true ? '' : v);
+		});
+		[].slice.call(arguments, 2).forEach(function poner(hijo) {
+			if (hijo === null || hijo === undefined || hijo === false) return;
+			if (Array.isArray(hijo)) hijo.forEach(poner);
+			else el.appendChild(hijo.nodeType ? hijo : document.createTextNode(hijo));
+		});
+		return el;
+	}
+
+	function fecha(ymd) { var p = ymd.split('-'); return new Date(+p[0], p[1] - 1, +p[2], 12); }
+	function dos(n) { return (n < 10 ? '0' : '') + n; }
+	function fechaLarga(ymd) { var d = fecha(ymd); return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; }
+	function sumarMes(mes, n) { var p = mes.split('-'), d = new Date(+p[0], p[1] - 1 + n, 1, 12); return d.getFullYear() + '-' + dos(d.getMonth() + 1); }
+	function horaFin(hora, min) { var p = hora.split(':'), t = +p[0] * 60 + +p[1] + min; return dos(Math.floor(t / 60) % 24) + ':' + dos(t % 60); }
+	function duracion(min) {
+		if (min < 60) return min + ' min';
+		return Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+	}
+
+	function Agenda(raiz) {
+		var cfg = JSON.parse(raiz.querySelector('.nres-config').textContent);
+		var titulos = raiz.appendChild(document.createElement('h3')); // Tipografía de títulos del tema.
+		raiz.style.setProperty('--nres-titulos', getComputedStyle(titulos).fontFamily);
+		raiz.style.setProperty('--nres-fuente', getComputedStyle(raiz).fontFamily);
+		raiz.style.minHeight = '0';
+		var sombra = raiz.attachShadow({ mode: 'open' });
+		var app = h('div', { class: 'nres-app' });
+		sombra.appendChild(h('style', {}, cfg.css));
+		sombra.appendChild(app);
+		var e = { paso: 'servicio', servicio: null, profesional: null, mes: cfg.hoy.slice(0, 7), dias: null, dia: '', hora: '', error: '', campos: {}, datos: cfg.cliente || {}, enviando: false };
+		var pedido = 0; // Descarta respuestas de un mes que ya no se está mirando.
+		var saltos = 0;
+
+		var servicioFijo = cfg.fijo && cfg.servicios.length === 1;
+		var param = new URLSearchParams(location.search);
+		var inicial = servicioFijo ? cfg.servicios[0] : cfg.servicios.filter(function (s) { return String(s.id) === param.get('servicio'); })[0];
+		if (inicial) elegirServicio(inicial, true); else pintar();
+
+		/* ----- Acciones ----- */
+
+		function elegirServicio(s, sinFoco) {
+			e.servicio = s; e.dia = e.hora = ''; e.error = '';
+			if (s.profesionales.length === 1) return elegirProfesional(s.profesionales[0], sinFoco);
+			e.profesional = null; e.paso = 'profesional';
+			pintar(!sinFoco);
+		}
+
+		function elegirProfesional(id, sinFoco) {
+			e.profesional = id; e.dia = e.hora = ''; e.error = ''; e.paso = 'fecha';
+			e.mes = cfg.hoy.slice(0, 7); saltos = 0;
+			cargarMes(!sinFoco);
+		}
+
+		function cargarMes(foco) {
+			var yo = ++pedido;
+			e.dias = null;
+			pintar(foco);
+			fetch(cfg.urlHoras + (cfg.urlHoras.indexOf('?') < 0 ? '?' : '&') + new URLSearchParams({ servicio: e.servicio.id, profesional: e.profesional || 0, mes: e.mes }), { credentials: 'same-origin', cache: 'no-store' })
+				.then(function (r) { return r.json(); })
+				.then(function (r) {
+					if (yo !== pedido) return;
+					if (!r.success) throw new Error(r.data && r.data.mensaje);
+					e.dias = r.data.dias;
+					var dias = Object.keys(e.dias);
+					// Al entrar, avanza solo hasta el primer mes con horas.
+					if (!dias.length && saltos >= 0 && saltos < 3 && sumarMes(e.mes, 1) <= cfg.ultimo.slice(0, 7)) {
+						saltos++; e.mes = sumarMes(e.mes, 1);
+						return cargarMes();
+					}
+					saltos = -1;
+					if (!e.dias[e.dia]) { e.dia = dias[0] || ''; e.hora = ''; }
+					pintar();
+				})
+				.catch(function (err) {
+					if (yo !== pedido) return;
+					e.dias = {}; e.error = (err && err.message && !/JSON|fetch|network/i.test(err.message)) ? err.message : 'No pudimos cargar las horas. Revisa tu conexión e inténtalo de nuevo.';
+					pintar();
+				});
+		}
+
+		function moverMes(n) { saltos = -1; e.error = ''; e.mes = sumarMes(e.mes, n); e.dia = e.hora = ''; cargarMes(); }
+
+		function enviar(ev) {
+			ev.preventDefault();
+			if (e.enviando) return;
+			var f = ev.target;
+			['nombre', 'email', 'telefono', 'comentario'].forEach(function (k) { e.datos[k] = f.elements[k].value; });
+			var cuerpo = new URLSearchParams({ servicio: e.servicio.id, profesional: e.profesional || 0, dia: e.dia, hora: e.hora, nombre: e.datos.nombre, email: e.datos.email, telefono: e.datos.telefono, comentario: e.datos.comentario, sitio_web: f.elements.sitio_web.value });
+			e.enviando = true; e.error = ''; e.campos = {};
+			pintar();
+			fetch(cfg.urlReservar, { method: 'POST', body: cuerpo, credentials: 'same-origin' })
+				.then(function (r) { return r.json(); })
+				.then(function (r) {
+					if (r.success) { location.href = r.data.ir; return; }
+					e.enviando = false;
+					e.error = r.data.mensaje; e.campos = r.data.campos || {};
+					if (r.data.codigo === 'tomada') { e.paso = 'fecha'; e.hora = ''; return cargarMes(true); }
+					pintar();
+					var malo = app.querySelector('[aria-invalid]');
+					if (malo) malo.focus();
+				})
+				.catch(function () {
+					e.enviando = false;
+					e.error = 'No pudimos tomar la hora. Revisa tu conexión e inténtalo de nuevo.';
+					pintar();
+				});
+		}
+
+		// Al volver con "atrás" desde el checkout, el botón no debe quedar bloqueado.
+		window.addEventListener('pageshow', function (ev) { if (ev.persisted && e.enviando) { e.enviando = false; pintar(); } });
+
+		/* ----- Vistas ----- */
+
+		function pasos() {
+			var lista = [];
+			if (!servicioFijo) lista.push(['servicio', 'Servicio']);
+			if ((e.servicio ? [e.servicio] : cfg.servicios).some(function (s) { return s.profesionales.length > 1; })) lista.push(['profesional', 'Profesional']);
+			lista.push(['fecha', 'Fecha y hora'], ['datos', 'Tus datos']);
+			return lista;
+		}
+
+		function irA(paso) { e.paso = paso; e.error = ''; pintar(true); }
+
+		function cabecera(titulo) {
+			var l = pasos(), actual = l.map(function (p) { return p[0]; }).indexOf(e.paso);
+			return h('header', { class: 'nres-cab' },
+				h('div', { class: 'nres-cab-fila' },
+					actual > 0 && h('button', { type: 'button', class: 'nres-volver', 'aria-label': 'Volver a ' + l[actual - 1][1], disabled: e.enviando, on: { click: function () { irA(l[actual - 1][0]); } } }, '‹'),
+					h('h3', { class: 'nres-titulo', tabindex: '-1' }, titulo)),
+				h('div', { class: 'nres-avance', role: 'img', 'aria-label': 'Paso ' + (actual + 1) + ' de ' + l.length }, l.map(function (p, i) { return h('span', { class: i <= actual ? 'listo' : '' }); })));
+		}
+
+		function vistaServicio() {
+			var grupos = {}, orden = [];
+			cfg.servicios.forEach(function (s) {
+				if (!grupos[s.categoria]) { grupos[s.categoria] = []; orden.push(s.categoria); }
+				grupos[s.categoria].push(s);
+			});
+			return [cabecera('¿Qué servicio necesitas?'), orden.map(function (c) {
+				return [c && h('h4', { class: 'nres-grupo' }, c), h('div', { class: 'nres-lista' }, grupos[c].map(function (s) {
+					return h('button', { type: 'button', class: 'nres-opcion', 'aria-pressed': e.servicio === s ? 'true' : 'false', on: { click: function () { elegirServicio(s); } } },
+						h('span', { class: 'nres-op-cuerpo' },
+							h('span', { class: 'nres-op-nombre' }, s.nombre),
+							s.descripcion && h('span', { class: 'nres-op-desc' }, s.descripcion),
+							h('span', { class: 'nres-op-meta' }, duracion(s.duracion))),
+						h('span', { class: 'nres-op-lado' }, h('span', { class: 'nres-op-precio' }, s.precio), h('span', { class: 'nres-op-ver' }, 'Ver horas ›')));
+				}))];
+			})];
+		}
+
+		function retrato(p) {
+			if (p.foto) return h('img', { class: 'nres-foto', src: p.foto, alt: '', width: 48, height: 48, loading: 'lazy' });
+			return h('span', { class: 'nres-foto', 'aria-hidden': 'true' }, p.nombre.trim().split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join(''));
+		}
+
+		function vistaProfesional() {
+			function opcion(id, retratoEl, nombre, detalle) {
+				return h('button', { type: 'button', class: 'nres-opcion', 'aria-pressed': e.profesional === id ? 'true' : 'false', on: { click: function () { elegirProfesional(id); } } },
+					retratoEl, h('span', { class: 'nres-op-cuerpo' }, h('span', { class: 'nres-op-nombre' }, nombre), detalle && h('span', { class: 'nres-op-desc' }, detalle)));
+			}
+			return [cabecera('¿Con quién quieres atenderte?'), h('div', { class: 'nres-lista' },
+				opcion(0, h('span', { class: 'nres-foto', 'aria-hidden': 'true' }, '✓'), 'Cualquiera disponible', 'Verás más horas para elegir'),
+				e.servicio.profesionales.map(function (id) {
+					var p = cfg.profesionales[id];
+					return opcion(id, retrato(p), p.nombre, p.especialidad);
+				}))];
+		}
+
+		function calendario() {
+			var p = e.mes.split('-'), primero = new Date(+p[0], p[1] - 1, 1, 12), total = new Date(+p[0], +p[1], 0).getDate();
+			var celdas = [], vacios = (primero.getDay() + 6) % 7;
+			for (var i = 0; i < vacios; i++) celdas.push(h('span', {}));
+			for (var d = 1; d <= total; d++) {
+				(function (ymd, n) {
+					var hay = e.dias && e.dias[ymd];
+					celdas.push(h('button', { type: 'button', class: 'nres-dia' + (ymd === cfg.hoy ? ' hoy' : ''), disabled: !hay, 'aria-pressed': ymd === e.dia ? 'true' : 'false', 'aria-label': fechaLarga(ymd) + (hay ? '' : ', sin horas'), 'data-k': ymd, on: { click: function () { e.dia = ymd; e.hora = ''; e.error = ''; pintar(); } } }, String(n)));
+				})(e.mes + '-' + dos(d), d);
+			}
+			return h('div', { class: 'nres-cal' + (e.dias ? '' : ' cargando'), 'aria-busy': e.dias ? 'false' : 'true' },
+				h('div', { class: 'nres-cal-top' },
+					h('button', { type: 'button', class: 'nres-flecha', 'aria-label': 'Mes anterior', 'data-k': 'ant', disabled: e.mes <= cfg.hoy.slice(0, 7), on: { click: function () { moverMes(-1); } } }, '‹'),
+					h('strong', { 'aria-live': 'polite' }, MESES[p[1] - 1].charAt(0).toUpperCase() + MESES[p[1] - 1].slice(1) + ' ' + p[0]),
+					h('button', { type: 'button', class: 'nres-flecha', 'aria-label': 'Mes siguiente', 'data-k': 'sig', disabled: e.mes >= cfg.ultimo.slice(0, 7), on: { click: function () { moverMes(1); } } }, '›')),
+				h('div', { class: 'nres-sem', 'aria-hidden': 'true' }, ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'].map(function (x) { return h('span', {}, x); })),
+				h('div', { class: 'nres-dias' }, celdas));
+		}
+
+		function horas() {
+			if (!e.dias) return h('p', { class: 'nres-suave' }, 'Buscando horas…');
+			if (!e.dia) return h('p', { class: 'nres-suave' }, 'No quedan horas este mes. Prueba con el siguiente' + (e.profesional && e.servicio.profesionales.length > 1 ? ' o con otro profesional.' : '.'));
+			return [h('p', { class: 'nres-horas-dia' }, fechaLarga(e.dia)), h('div', { class: 'nres-horas' }, e.dias[e.dia].map(function (x) {
+				return h('button', { type: 'button', class: 'nres-hora', 'aria-pressed': x === e.hora ? 'true' : 'false', 'data-k': 'h' + x, on: { click: function () { e.hora = x; e.error = ''; pintar(); } } }, x + ' - ' + horaFin(x, e.servicio.duracion));
+			}))];
+		}
+
+		function pie(boton) {
+			var p = e.profesional ? cfg.profesionales[e.profesional].nombre : '';
+			return h('footer', { class: 'nres-pie' },
+				h('div', { class: 'nres-res', 'aria-live': 'polite' },
+					h('strong', {}, e.servicio.nombre + (p ? ' con ' + p : '')),
+					h('span', {}, e.hora ? fechaLarga(e.dia) + ', ' + e.hora : duracion(e.servicio.duracion))),
+				h('span', { class: 'nres-total' }, e.servicio.precio),
+				boton);
+		}
+
+		function vistaFecha() {
+			return [cabecera('Fecha y hora'), h('div', { class: 'nres-fecha' }, calendario(), h('div', { class: 'nres-col-horas' }, horas())),
+				pie(h('button', { type: 'button', class: 'nres-boton', 'data-k': 'seguir', disabled: !e.hora, on: { click: function () { irA('datos'); } } }, 'Continuar'))];
+		}
+
+		function campo(nombre, etiqueta, tipo, extra) {
+			var id = 'nres-' + nombre, mal = e.campos[nombre];
+			var attrs = { id: id, name: nombre, 'aria-invalid': mal ? 'true' : null, 'aria-describedby': mal ? id + '-e' : null };
+			Object.keys(extra || {}).forEach(function (k) { attrs[k] = extra[k]; });
+			var control = h(tipo === 'textarea' ? 'textarea' : 'input', attrs);
+			if (tipo !== 'textarea') control.type = tipo;
+			control.value = e.datos[nombre] || '';
+			control.addEventListener('input', function () { e.datos[nombre] = control.value; });
+			return h('div', { class: 'nres-campo nres-campo-' + nombre }, h('label', { for: id }, etiqueta), control, mal && h('p', { class: 'nres-mal', id: id + '-e' }, mal));
+		}
+
+		function vistaDatos() {
+			return [cabecera('Tus datos'), h('form', { class: 'nres-form', novalidate: true, on: { submit: enviar } },
+				campo('nombre', 'Nombre y apellido', 'text', { autocomplete: 'name', maxlength: 190 }),
+				campo('email', 'Correo', 'email', { autocomplete: 'email', maxlength: 190 }),
+				campo('telefono', 'Teléfono', 'tel', { autocomplete: 'tel', maxlength: 60 }),
+				campo('comentario', 'Comentario para el profesional (opcional)', 'textarea', { rows: 3, maxlength: 1000 }),
+				h('div', { class: 'nres-trampa', 'aria-hidden': 'true' }, h('label', {}, 'Sitio web', h('input', { name: 'sitio_web', tabindex: '-1', autocomplete: 'off' }))),
+				h('p', { class: 'nres-suave' }, 'Te guardamos la hora ' + cfg.retencion + ' minutos mientras ' + (e.servicio.gratis ? 'terminas.' : 'pagas. Queda confirmada cuando se aprueba el pago.')),
+				pie(h('button', { type: 'submit', class: 'nres-boton nres-enviar', disabled: e.enviando }, e.enviando ? 'Un momento…' : e.servicio.gratis ? 'Confirmar hora' : 'Ir a pagar')))];
+		}
+
+		function pintar(foco) {
+			// Conserva el foco del teclado al redibujar el calendario.
+			var activo = sombra.activeElement ? sombra.activeElement.getAttribute('data-k') : null;
+			// Mientras carga un mes se mantiene el alto, para que la página no salte.
+			app.style.minHeight = e.paso === 'fecha' && !e.dias && app.offsetHeight ? app.offsetHeight + 'px' : '';
+			var vista = { servicio: vistaServicio, profesional: vistaProfesional, fecha: vistaFecha, datos: vistaDatos }[e.paso]();
+			vista.splice(1, 0, e.error && h('p', { class: 'nres-aviso', role: 'alert' }, e.error));
+			app.replaceChildren(h('div', { class: 'nres-marco' }, vista));
+			if (foco) {
+				app.querySelector('.nres-titulo').focus({ preventScroll: true });
+				if (raiz.getBoundingClientRect().top < 0) raiz.scrollIntoView({ block: 'start' });
+			} else if (activo) {
+				var b = app.querySelector('[data-k="' + activo + '"]');
+				if (b && !b.disabled) b.focus({ preventScroll: true });
+			}
+		}
+	}
+
+	function iniciar() {
+		document.querySelectorAll('.nres:not([data-listo])').forEach(function (r) {
+			r.setAttribute('data-listo', '1');
+			Agenda(r);
+		});
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
