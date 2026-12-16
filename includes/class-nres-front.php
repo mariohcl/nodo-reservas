@@ -96,7 +96,10 @@ class NRES_Front {
 
 		$color = sanitize_hex_color( NRES_Datos::ajuste( 'color' ) );
 
-		$pagina = '.nres{display:block;min-height:420px;font-size:16px}.nres>h3{display:none}';
+		// El giro se ve solo hasta que carga el script: después la agenda se dibuja en su lugar.
+		$pagina = '.nres{display:block;min-height:420px;font-size:16px}.nres>h3{display:none}'
+			. '.nres>.nres-carga{width:48px;height:48px;margin:0 auto;position:relative;top:170px;box-sizing:border-box;border:4px solid rgba(128,128,128,.2);border-top-color:var(--nres-color,var(--fs-color-primary,#7b4a99));border-radius:50%;animation:nres-carga .8s linear infinite}'
+			. '@keyframes nres-carga{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.nres>.nres-carga{animation-duration:4s}}';
 		if ( get_option( 'nres_viene_de_ama' ) ) {
 			// Solo en el sitio de origen: sus colores, y el margen de -60px que su tema le daba a Amelia.
 			$pagina .= '.nres{--nres-tinta:var(--ama-titulo,#3e2a4a);--nres-suave:var(--ama-texto,#6f6177);--nres-linea:#e2d8e6}'
@@ -104,7 +107,7 @@ class NRES_Front {
 		}
 
 		return sprintf(
-			'<style>%s</style><div class="nres"%s%s><script type="application/json" class="nres-config">%s</script><noscript>Activa JavaScript para reservar en línea.</noscript></div>',
+			'<style>%s</style><div class="nres"%s%s><script type="application/json" class="nres-config">%s</script><div class="nres-carga" role="status" aria-label="Cargando agenda"></div><noscript><style>.nres>.nres-carga{display:none}</style>Activa JavaScript para reservar en línea.</noscript></div>',
 			$pagina,
 			$color ? ' style="--nres-color:' . esc_attr( $color ) . '"' : '',
 			in_array( strtolower( $atts['marco'] ), array( 'si', 'sí', '1' ), true ) ? ' data-marco' : '',

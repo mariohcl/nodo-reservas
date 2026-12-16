@@ -2,7 +2,7 @@
 
 Plugin de WordPress para agendar horas con varios profesionales y servicios. La hora se paga en el checkout de WooCommerce y solo queda confirmada cuando el pago se aprueba.
 
-Versión actual: **2.3.0** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
+Versión actual: **2.3.1** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
 
 ## Qué hace
 

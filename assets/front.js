@@ -67,6 +67,7 @@
 		function elegirProfesional(id, sinFoco) {
 			e.profesional = id; e.dia = e.hora = ''; e.error = ''; e.paso = 'fecha';
 			e.mes = cfg.hoy.slice(0, 7); saltos = 0;
+			e.entrando = Date.now(); // Muestra el preloader hasta tener las horas.
 			cargarMes(!sinFoco);
 		}
 
@@ -77,6 +78,11 @@
 			fetch(cfg.urlHoras + (cfg.urlHoras.indexOf('?') < 0 ? '?' : '&') + new URLSearchParams({ servicio: e.servicio.id, profesional: e.profesional || 0, mes: e.mes }), { credentials: 'same-origin', cache: 'no-store' })
 				.then(function (r) { return r.json(); })
 				.then(function (r) {
+					// Se deja ver un instante: si el servidor responde muy rápido sería un parpadeo.
+					var falta = e.entrando ? 450 - (Date.now() - e.entrando) : 0;
+					return falta > 0 ? new Promise(function (ok) { setTimeout(function () { ok(r); }, falta); }) : r;
+				})
+				.then(function (r) {
 					if (yo !== pedido) return;
 					if (!r.success) throw new Error(r.data && r.data.mensaje);
 					e.dias = r.data.dias;
@@ -86,13 +92,13 @@
 						saltos++; e.mes = sumarMes(e.mes, 1);
 						return cargarMes();
 					}
-					saltos = -1;
+					saltos = -1; e.entrando = 0;
 					if (!e.dias[e.dia]) { e.dia = dias[0] || ''; e.hora = ''; }
 					pintar();
 				})
 				.catch(function (err) {
 					if (yo !== pedido) return;
-					e.dias = {}; e.error = (err && err.message && !/JSON|fetch|network/i.test(err.message)) ? err.message : 'No pudimos cargar las horas. Revisa tu conexión e inténtalo de nuevo.';
+					e.dias = {}; e.entrando = 0; e.error = (err && err.message && !/JSON|fetch|network/i.test(err.message)) ? err.message : 'No pudimos cargar las horas. Revisa tu conexión e inténtalo de nuevo.';
 					pintar();
 				});
 		}
@@ -292,7 +298,12 @@
 				boton);
 		}
 
+		function preloader() {
+			return h('div', { class: 'nres-espera', role: 'status' }, h('span', { class: 'nres-giro', 'aria-hidden': 'true' }), h('p', {}, 'Buscando horas disponibles…'));
+		}
+
 		function vistaFecha() {
+			if (e.entrando) return [cabecera('Fecha y hora'), preloader()];
 			return [cabecera('Fecha y hora'), cfg.servicios.length >= MUCHOS && e.servicio.descripcion && h('p', { class: 'nres-sobre' }, h('strong', {}, e.servicio.nombre + '. '), e.servicio.descripcion), h('div', { class: 'nres-fecha' }, calendario(), h('div', { class: 'nres-col-horas' }, horas())),
 				pie(h('button', { type: 'button', class: 'nres-boton', 'data-k': 'seguir', disabled: !e.hora, on: { click: function () { irA('datos'); } } }, 'Continuar'))];
 		}

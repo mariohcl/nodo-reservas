@@ -14,7 +14,7 @@
 	scroll-margin-top: 130px;
 }
 :host([data-marco]) { padding: 26px; border-radius: 18px; border: 1px solid var(--linea); box-sizing: border-box; }
-*, *::before { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 p, h3, h4 { margin: 0; }
 button, input, textarea { font: inherit; color: inherit; margin: 0; }
 button { padding: 0; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; transition: background-color .15s, border-color .15s; }
@@ -88,7 +88,14 @@ button:disabled { cursor: default; }
 .nres-dia:disabled { background: none; color: #8b8491; font-weight: 400; }
 .nres-dia.hoy { box-shadow: inset 0 0 0 1px var(--linea); }
 .nres-dia[aria-pressed="true"]:not(:disabled) { background: var(--c); color: #fff; }
-.nres-cal.cargando .nres-dias { opacity: .5; }
+.nres-cal { position: relative; }
+.nres-cal.cargando .nres-dias { opacity: .25; }
+.nres-espera { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: 420px; color: var(--suave); text-align: center; animation: nres-aparece .2s ease-out; }
+.nres-giro, .nres-cal.cargando::after { width: 48px; height: 48px; border: 4px solid color-mix(in srgb, var(--c) 18%, #fff); border-top-color: var(--c); border-radius: 50%; animation: nres-gira .8s linear infinite; }
+.nres-cal.cargando::after { content: ""; position: absolute; top: calc(50% + 12px); left: calc(50% - 24px); } /* Al cambiar de mes. */
+@keyframes nres-gira { to { transform: rotate(1turn); } }
+@keyframes nres-aparece { from { opacity: 0; } }
+@keyframes nres-pulso { 50% { opacity: .35; } }
 .nres-horas-dia { margin-bottom: 8px; font-weight: 600; }
 .nres-horas-dia::first-letter { text-transform: uppercase; }
 .nres-horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
@@ -143,4 +150,7 @@ button:disabled { cursor: default; }
 	.nres-pie { flex-wrap: wrap; }
 	.nres-boton { width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { button { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+	button { transition: none; }
+	.nres-giro, .nres-cal.cargando::after { animation: nres-pulso 1.6s ease-in-out infinite; }
+}
