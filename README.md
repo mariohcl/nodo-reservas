@@ -2,7 +2,7 @@
 
 Plugin de WordPress para agendar horas con varios profesionales y servicios. La hora se paga en el checkout de WooCommerce y solo queda confirmada cuando el pago se aprueba.
 
-Versión actual: **2.2.1** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
+Versión actual: **2.3.0** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
 
 ## Qué hace
 
@@ -11,6 +11,7 @@ Versión actual: **2.2.1** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
 - Reserva en pasos: servicio, profesional (si hay más de uno), día y hora, datos y pago.
 - Pago directo: del formulario de la agenda al medio de pago, sin pasar por el checkout ni pedir los datos dos veces. Se puede desactivar en **Reservas › Ajustes**.
 - Servicios en tarjetas con ícono (30 para elegir, o automático según el nombre). El precio se muestra solo en el último paso.
+- Con 5 servicios o más, la lista pasa a una vista compacta con filtro por categoría.
 - Aviso "Tienes una hora sin pagar" si la persona vuelve sin haber pagado: puede retomar el pago sin escribir sus datos otra vez, o elegir otra hora.
 - La hora queda retenida mientras se paga y se libera sola si no se completa.
 - Oculta los medios sin cobro inmediato (contra entrega, transferencia) solo cuando hay una hora en el carro.

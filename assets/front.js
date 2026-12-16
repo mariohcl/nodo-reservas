@@ -4,6 +4,8 @@
 	'use strict';
 
 	var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+	// Desde esta cantidad de servicios: tarjetas bajas en dos columnas y filtro por categoría, para no alargar la página.
+	var MUCHOS = 5;
 	var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 	// Crea un elemento. Los textos siempre van como nodos de texto, nunca como HTML.
@@ -180,7 +182,23 @@
 			return h('span', { class: 'nres-icono' }, svg);
 		}
 
+		function vistaCompacta() {
+			var cats = cfg.servicios.reduce(function (l, s) { if (s.categoria && l.indexOf(s.categoria) < 0) l.push(s.categoria); return l; }, []);
+			var lista = cfg.servicios.filter(function (s) { return !e.categoria || s.categoria === e.categoria; });
+			return [cabecera('¿Qué servicio necesitas?'),
+				cats.length > 1 && h('div', { class: 'nres-filtros', role: 'group', 'aria-label': 'Filtrar por categoría' }, [''].concat(cats).map(function (c) {
+					return h('button', { type: 'button', class: 'nres-filtro', 'aria-pressed': (e.categoria || '') === c ? 'true' : 'false', 'data-k': 'c' + c, on: { click: function () { e.categoria = c; pintar(); } } }, c || 'Todos');
+				})),
+				h('div', { class: 'nres-compactas' }, lista.map(function (s) {
+					return h('button', { type: 'button', class: 'nres-compacta', 'aria-pressed': e.servicio === s ? 'true' : 'false', on: { click: function () { elegirServicio(s); } } },
+						icono(s.icono),
+						h('span', { class: 'nres-op-cuerpo' }, h('span', { class: 'nres-op-nombre' }, s.nombre), h('span', { class: 'nres-op-desc' }, duracion(s.duracion))),
+						h('span', { class: 'nres-ir', 'aria-hidden': 'true' }, '›'));
+				}))];
+		}
+
 		function vistaServicio() {
+			if (cfg.servicios.length >= MUCHOS) return vistaCompacta();
 			var grupos = {}, orden = [];
 			cfg.servicios.forEach(function (s) {
 				if (!grupos[s.categoria]) { grupos[s.categoria] = []; orden.push(s.categoria); }
@@ -275,7 +293,7 @@
 		}
 
 		function vistaFecha() {
-			return [cabecera('Fecha y hora'), h('div', { class: 'nres-fecha' }, calendario(), h('div', { class: 'nres-col-horas' }, horas())),
+			return [cabecera('Fecha y hora'), cfg.servicios.length >= MUCHOS && e.servicio.descripcion && h('p', { class: 'nres-sobre' }, h('strong', {}, e.servicio.nombre + '. '), e.servicio.descripcion), h('div', { class: 'nres-fecha' }, calendario(), h('div', { class: 'nres-col-horas' }, horas())),
 				pie(h('button', { type: 'button', class: 'nres-boton', 'data-k': 'seguir', disabled: !e.hora, on: { click: function () { irA('datos'); } } }, 'Continuar'))];
 		}
 

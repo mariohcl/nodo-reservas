@@ -1,4 +1,4 @@
-Nodo Reservas 2.2.1
+Nodo Reservas 2.3.0
 Agenda de horas con varios profesionales y servicios, pagada por WooCommerce.
 
 INSTALAR

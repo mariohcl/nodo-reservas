@@ -55,6 +55,21 @@ button:disabled { cursor: default; }
 .nres-op-ver { color: var(--c); font-weight: 600; white-space: nowrap; }
 .nres-tarjeta:only-child { flex-direction: row; gap: 18px; }
 
+.nres-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.nres-filtro { padding: 9px 16px; border: 1px solid var(--linea); border-radius: 999px; font-size: 16px; }
+.nres-filtro:hover { border-color: var(--c); }
+.nres-filtro[aria-pressed="true"] { border-color: var(--c); background: var(--c); color: #fff; }
+.nres-compactas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.nres-compacta { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 10px 14px 10px 12px; border: 1px solid var(--linea); border-radius: 12px; }
+.nres-compacta:hover, .nres-compacta[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 4%, #fff); }
+.nres-compacta .nres-icono { width: 44px; height: 44px; border-radius: 12px; }
+.nres-compacta .nres-icono svg { width: 25px; height: 25px; }
+.nres-compacta .nres-op-nombre { line-height: 1.25; }
+.nres-compacta .nres-op-desc { font-size: 15px; }
+.nres-ir { color: var(--c); font-size: 24px; line-height: 1; }
+.nres-sobre { margin-bottom: 18px; color: var(--suave); font-size: 16px; }
+.nres-sobre strong { color: var(--tinta); }
+
 .nres-curso { display: grid; justify-items: center; gap: 12px; padding: 10px 0; text-align: center; }
 .nres-curso .nres-titulo { font-size: 22px; }
 .nres-curso-hora { width: 100%; padding: 14px 16px; border-radius: 10px; background: var(--fondo); }
