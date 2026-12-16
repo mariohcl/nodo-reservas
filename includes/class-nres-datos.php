@@ -23,6 +23,7 @@ class NRES_Datos {
 			nombre varchar(190) NOT NULL DEFAULT '',
 			categoria varchar(190) NOT NULL DEFAULT '',
 			descripcion text NULL,
+			icono varchar(40) NOT NULL DEFAULT '',
 			duracion int(11) NOT NULL DEFAULT 60,
 			pausa int(11) NOT NULL DEFAULT 0,
 			precio decimal(14,2) NOT NULL DEFAULT 0,

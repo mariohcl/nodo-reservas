@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Nodo Reservas
  * Description: Agenda de horas con varios profesionales y servicios. La hora se paga en el checkout de WooCommerce y solo queda confirmada cuando el pago se aprueba.
- * Version: 2.1.0
+ * Version: 2.2.1
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -12,12 +12,13 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NRES_VERSION', '2.1.0' );
+define( 'NRES_VERSION', '2.2.1' );
 define( 'NRES_FILE', __FILE__ );
 define( 'NRES_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NRES_URL', plugin_dir_url( __FILE__ ) );
 
 require_once NRES_DIR . 'includes/class-nres-datos.php';
+require_once NRES_DIR . 'includes/class-nres-iconos.php';
 require_once NRES_DIR . 'includes/class-nres-agenda.php';
 require_once NRES_DIR . 'includes/class-nres-reservas.php';
 require_once NRES_DIR . 'includes/class-nres-correos.php';

@@ -2,7 +2,7 @@
 
 Plugin de WordPress para agendar horas con varios profesionales y servicios. La hora se paga en el checkout de WooCommerce y solo queda confirmada cuando el pago se aprueba.
 
-Versión actual: **2.1.0** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
+Versión actual: **2.2.1** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
 
 ## Qué hace
 
@@ -10,6 +10,8 @@ Versión actual: **2.1.0** · Requiere WordPress 6.0+, PHP 7.4+ y WooCommerce.
 - Horario fijo por profesional, semanas puntuales distintas, vacaciones y días cerrados.
 - Reserva en pasos: servicio, profesional (si hay más de uno), día y hora, datos y pago.
 - Pago directo: del formulario de la agenda al medio de pago, sin pasar por el checkout ni pedir los datos dos veces. Se puede desactivar en **Reservas › Ajustes**.
+- Servicios en tarjetas con ícono (30 para elegir, o automático según el nombre). El precio se muestra solo en el último paso.
+- Aviso "Tienes una hora sin pagar" si la persona vuelve sin haber pagado: puede retomar el pago sin escribir sus datos otra vez, o elegir otra hora.
 - La hora queda retenida mientras se paga y se libera sola si no se completa.
 - Oculta los medios sin cobro inmediato (contra entrega, transferencia) solo cuando hay una hora en el carro.
 - Correos editables para el cliente, el profesional y el administrador, con recordatorio.
@@ -41,7 +43,7 @@ Al pulsar **Pagar** se crea el pedido con el creador de WooCommerce y se envía 
 
 - Si el carro también lleva productos, se usa el checkout normal para pedir el despacho.
 - Si el medio muestra su propio formulario o el banco no responde, se usa la página de pago del pedido, que no vuelve a pedir datos personales.
-- En este modo no se aplican cupones ni campos extra del checkout (RUT, factura). Para usarlos hay que desactivarlo.
+- En este modo no se aplican cupones ni se piden campos extra del checkout. Las listas que agreguen otros plugins (por ejemplo, boleta o factura) se guardan con su opción por defecto.
 
 ## Apariencia
 
@@ -62,6 +64,7 @@ La agenda se dibuja en un shadow DOM: el tema no puede alterarla. Toma la tipogr
 |---|---|
 | `nodo-reservas.php` | Arranque, activación y compatibilidad con WooCommerce |
 | `includes/class-nres-datos.php` | Tablas, ajustes, consultas y migración |
+| `includes/class-nres-iconos.php` | Íconos de los servicios |
 | `includes/class-nres-agenda.php` | Cálculo de horas disponibles |
 | `includes/class-nres-reservas.php` | Estados de la reserva y bloqueo contra doble toma |
 | `includes/class-nres-woo.php` | Carro, checkout y pedidos |
@@ -87,3 +90,7 @@ Tablas propias: `wp_nres_*`. Al desactivar o borrar el plugin, los datos se cons
 
 - `nres_max_retenidas_por_ip`: horas sin pagar permitidas por visitante (4).
 - `nres_minutos_en_espera`: minutos que se guarda la hora con pago por transferencia (48 h).
+
+## Créditos
+
+Íconos de [Lucide](https://lucide.dev), licencia ISC.

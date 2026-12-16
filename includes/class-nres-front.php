@@ -14,6 +14,8 @@ class NRES_Front {
 		}
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'registrar' ) );
 		add_action( 'wc_ajax_nres_horas', array( __CLASS__, 'ajax_horas' ) );
+		add_action( 'wc_ajax_nres_en_curso', array( __CLASS__, 'ajax_en_curso' ) );
+		add_action( 'wc_ajax_nres_retomar', array( __CLASS__, 'ajax_retomar' ) );
 		add_action( 'wc_ajax_nres_reservar', array( __CLASS__, 'ajax_reservar' ) );
 	}
 
@@ -49,6 +51,7 @@ class NRES_Front {
 				'nombre'        => $s->nombre,
 				'categoria'     => $s->categoria,
 				'descripcion'   => (string) $s->descripcion,
+				'icono'         => NRES_Iconos::trazos( NRES_Iconos::clave( $s ) ),
 				'duracion'      => (int) $s->duracion,
 				'precio'        => $s->precio > 0 ? NRES_Datos::precio( $s->precio ) : 'Sin costo',
 				'gratis'        => $s->precio <= 0,
@@ -69,6 +72,9 @@ class NRES_Front {
 		$config  = array(
 			'css'           => file_get_contents( NRES_DIR . 'assets/front.css' ), // Va junto al bloque: no hay parpadeo sin estilos.
 			'urlHoras'      => WC_AJAX::get_endpoint( 'nres_horas' ),
+			'urlEnCurso'    => NRES_Datos::ajuste( 'una_por_compra' ) ? WC_AJAX::get_endpoint( 'nres_en_curso' ) : '', // Vacío: se permiten varias, no hay que avisar.
+			'urlRetomar'    => WC_AJAX::get_endpoint( 'nres_retomar' ),
+			'urlCarro'      => wc_get_cart_url(),
 			'urlReservar'   => WC_AJAX::get_endpoint( 'nres_reservar' ),
 			'servicios'     => $servicios,
 			'profesionales' => (object) $profesionales,
@@ -135,6 +141,54 @@ class NRES_Front {
 		}
 		$dias = NRES_Agenda::disponibles( $s, $ps, "$mes-01", gmdate( 'Y-m-t', strtotime( "$mes-01 UTC" ) ) );
 		wp_send_json_success( array( 'dias' => (object) array_map( 'array_keys', $dias ) ) );
+	}
+
+	/** Hora que esta persona dejó en el carro sin pagar, si todavía se puede pagar. */
+	public static function ajax_en_curso() {
+		foreach ( NRES_Datos::ajuste( 'una_por_compra' ) ? NRES_Woo::reservas_en_carro() : array() as $id ) {
+			$r = NRES_Reservas::obtener( $id );
+			if ( ! $r || ! in_array( $r->estado, array( 'pendiente', 'expirada' ), true ) || $r->inicio <= current_time( 'mysql' ) ) {
+				continue;
+			}
+			$vigente = 'pendiente' === $r->estado && $r->expira > time();
+			if ( ! $vigente && ! NRES_Agenda::libre( $r->profesional_id, $r->inicio, $r->fin, $r->ocupa_hasta, $r->id ) ) {
+				continue; // Venció y la tomó otra persona: el carro la quita solo.
+			}
+			$s = NRES_Datos::servicio( $r->servicio_id );
+			$p = NRES_Datos::profesional( $r->profesional_id );
+			wp_send_json_success( array(
+				'servicio'    => $s ? $s->nombre : '',
+				'profesional' => $p ? $p->nombre : '',
+				'dia'         => substr( $r->inicio, 0, 10 ),
+				'hora'        => NRES_Datos::hora( $r->inicio ),
+				'hasta'       => $vigente ? wp_date( 'H:i', (int) $r->expira ) : '',
+			) );
+		}
+		wp_send_json_success( null );
+	}
+
+	/** Vuelve a enviar al pago la hora que quedó en el carro, con los datos que la persona ya escribió. */
+	public static function ajax_retomar() {
+		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+			wp_send_json_error( array( 'mensaje' => 'Solicitud no válida.' ), 405 );
+		}
+		$ids = NRES_Woo::reservas_en_carro();
+		$r   = $ids ? NRES_Reservas::obtener( end( $ids ) ) : null;
+		if ( ! $r || 'confirmada' === $r->estado || ! NRES_Reservas::renovar( $r->id ) ) {
+			wp_send_json_error( array( 'mensaje' => 'Esa hora ya no está disponible. Elige otra, por favor; no se hizo ningún cobro.' ), 409 );
+		}
+		$pagos  = NRES_Woo::pagos();
+		$pedido = $r->order_id ? wc_get_order( $r->order_id ) : null;
+		$medio  = $pedido ? $pedido->get_payment_method() : '';
+		$medio  = isset( $pagos[ $medio ] ) ? $medio : ( 1 === count( $pagos ) ? (string) key( $pagos ) : '' );
+		if ( ! NRES_Datos::ajuste( 'pago_directo' ) || ( '' === $medio && $r->precio > 0 ) || ( ! $pedido && wc_terms_and_conditions_checkbox_enabled() ) ) {
+			wp_send_json_success( array( 'ir' => wc_get_checkout_url() ) ); // Falta elegir algo: el checkout ya sale con sus datos.
+		}
+		$ir = NRES_Woo::pagar_directo( array( 'nombre' => $r->nombre, 'email' => $r->email, 'telefono' => $r->telefono ), $medio );
+		if ( is_wp_error( $ir ) ) {
+			$ir = wc_get_checkout_url();
+		}
+		wp_send_json_success( array( 'ir' => $ir ) );
 	}
 
 	public static function ajax_reservar() {

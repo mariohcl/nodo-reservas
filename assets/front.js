@@ -51,6 +51,7 @@
 		var param = new URLSearchParams(location.search);
 		var inicial = servicioFijo ? cfg.servicios[0] : cfg.servicios.filter(function (s) { return String(s.id) === param.get('servicio'); })[0];
 		if (inicial) elegirServicio(inicial, true); else pintar();
+		revisarEnCurso();
 
 		/* ----- Acciones ----- */
 
@@ -123,7 +124,33 @@
 		}
 
 		// Al volver con "atrás" desde el checkout, el botón no debe quedar bloqueado.
-		window.addEventListener('pageshow', function (ev) { if (ev.persisted && e.enviando) { e.enviando = false; pintar(); } });
+		window.addEventListener('pageshow', function (ev) {
+			if (!ev.persisted) return;
+			if (e.enviando) { e.enviando = false; pintar(); }
+			revisarEnCurso();
+		});
+
+		function retomar() {
+			if (e.enviando) return;
+			e.enviando = true; pintar();
+			fetch(cfg.urlRetomar, { method: 'POST', credentials: 'same-origin' })
+				.then(function (r) { return r.json(); })
+				.then(function (r) {
+					if (r.success) { location.href = r.data.ir; return; }
+					e.enviando = false; e.enCurso = null; e.error = r.data.mensaje;
+					if (e.paso === 'fecha') cargarMes(true); else pintar(true);
+				})
+				.catch(function () { location.href = cfg.urlCarro; });
+		}
+
+		// ¿Dejó una hora sin pagar? Se pregunta al servidor porque la página puede venir de una caché.
+		function revisarEnCurso() {
+			if (!cfg.urlEnCurso || !/(^|; )woocommerce_items_in_cart=[^0;]/.test(document.cookie)) return;
+			fetch(cfg.urlEnCurso, { credentials: 'same-origin', cache: 'no-store' })
+				.then(function (r) { return r.json(); })
+				.then(function (r) { if (r.success && r.data && !e.enviando) { e.enCurso = r.data; pintar(); } })
+				.catch(function () {}); // Sin aviso la agenda funciona igual.
+		}
 
 		/* ----- Vistas ----- */
 
@@ -146,6 +173,13 @@
 				h('div', { class: 'nres-avance', role: 'img', 'aria-label': 'Paso ' + (actual + 1) + ' de ' + l.length }, l.map(function (p, i) { return h('span', { class: i <= actual ? 'listo' : '' }); })));
 		}
 
+		function icono(trazos) {
+			var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.75', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }).forEach(function (a) { svg.setAttribute(a[0], a[1]); });
+			svg.innerHTML = trazos; // Trazos fijos del plugin.
+			return h('span', { class: 'nres-icono' }, svg);
+		}
+
 		function vistaServicio() {
 			var grupos = {}, orden = [];
 			cfg.servicios.forEach(function (s) {
@@ -153,15 +187,28 @@
 				grupos[s.categoria].push(s);
 			});
 			return [cabecera('¿Qué servicio necesitas?'), orden.map(function (c) {
-				return [c && h('h4', { class: 'nres-grupo' }, c), h('div', { class: 'nres-lista' }, grupos[c].map(function (s) {
-					return h('button', { type: 'button', class: 'nres-opcion', 'aria-pressed': e.servicio === s ? 'true' : 'false', on: { click: function () { elegirServicio(s); } } },
+				return [c && orden.length > 1 && h('h4', { class: 'nres-grupo' }, c), h('div', { class: 'nres-tarjetas' }, grupos[c].map(function (s) {
+					return h('button', { type: 'button', class: 'nres-tarjeta', 'aria-pressed': e.servicio === s ? 'true' : 'false', on: { click: function () { elegirServicio(s); } } },
+						icono(s.icono),
 						h('span', { class: 'nres-op-cuerpo' },
 							h('span', { class: 'nres-op-nombre' }, s.nombre),
 							s.descripcion && h('span', { class: 'nres-op-desc' }, s.descripcion),
-							h('span', { class: 'nres-op-meta' }, duracion(s.duracion))),
-						h('span', { class: 'nres-op-lado' }, h('span', { class: 'nres-op-precio' }, s.precio), h('span', { class: 'nres-op-ver' }, 'Ver horas ›')));
+							h('span', { class: 'nres-op-pie' }, h('span', {}, duracion(s.duracion)), h('span', { class: 'nres-op-ver' }, 'Ver horas ›'))));
 				}))];
 			})];
+		}
+
+		// Hora sin pagar: ir a terminarla o elegir otra, que la reemplaza.
+		function vistaEnCurso() {
+			var r = e.enCurso;
+			return [h('div', { class: 'nres-curso' },
+				icono('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+				h('h3', { class: 'nres-titulo', tabindex: '-1' }, 'Tienes una hora sin pagar'),
+				h('p', { class: 'nres-curso-hora' }, h('strong', {}, r.servicio + (r.profesional ? ' con ' + r.profesional : '')), fechaLarga(r.dia) + ', ' + r.hora),
+				h('p', { class: 'nres-suave' }, r.hasta ? 'Te la guardamos hasta las ' + r.hasta + '. Para confirmarla solo falta el pago.' : 'Se acabó el tiempo en que te la guardábamos, pero sigue libre. Para confirmarla solo falta el pago.'),
+				h('button', { type: 'button', class: 'nres-boton', disabled: e.enviando, on: { click: retomar } }, e.enviando ? 'Un momento…' : 'Ir a pagar'),
+				h('button', { type: 'button', class: 'nres-enlace', on: { click: function () { e.enCurso = null; if (e.paso === 'fecha') cargarMes(true); else pintar(true); } } }, 'Elegir otra hora'),
+				h('p', { class: 'nres-suave nres-chica' }, 'Si eliges otra, reemplazará a esta. ', h('a', { href: cfg.urlCarro }, 'Ver carrito')))];
 		}
 
 		function retrato(p) {
@@ -209,13 +256,21 @@
 			}))];
 		}
 
-		function pie(boton, sinTotal) {
+		function pie(boton) {
 			var p = e.profesional ? cfg.profesionales[e.profesional].nombre : '';
 			return h('footer', { class: 'nres-pie' },
 				h('div', { class: 'nres-res', 'aria-live': 'polite' },
 					h('strong', {}, e.servicio.nombre + (p ? ' con ' + p : '')),
 					h('span', {}, e.hora ? fechaLarga(e.dia) + ', ' + e.hora : duracion(e.servicio.duracion))),
-				!sinTotal && h('span', { class: 'nres-total' }, e.servicio.precio),
+				boton);
+		}
+
+		// Último paso: qué se reserva, cuánto vale y, debajo, el botón.
+		function cierre(boton) {
+			var p = e.profesional ? cfg.profesionales[e.profesional].nombre : '';
+			return h('footer', { class: 'nres-cierre' },
+				h('p', {}, h('strong', {}, e.servicio.nombre + (p ? ' con ' + p : '')), h('span', {}, fechaLarga(e.dia) + ', ' + e.hora)),
+				h('p', { class: 'nres-valor' }, 'Valor de la reserva: ', h('strong', {}, e.servicio.precio)),
 				boton);
 		}
 
@@ -267,7 +322,7 @@
 		function notaPago() {
 			if (e.servicio.gratis) return 'Te enviaremos la confirmación a tu correo.';
 			if (!cfg.directo) return 'Te guardamos la hora ' + cfg.retencion + ' minutos mientras pagas. Queda confirmada cuando se aprueba el pago.';
-			return 'Al pulsar Pagar irás a ' + (cfg.pagos.length === 1 ? cfg.pagos[0].titulo : 'la página de pago') + '. Tienes ' + cfg.retencion + ' minutos para completarlo y te llegará la confirmación por correo.';
+			return 'Al pulsar Ir a pagar pasarás a ' + (cfg.pagos.length === 1 ? cfg.pagos[0].titulo : 'la página de pago') + '. Tienes ' + cfg.retencion + ' minutos para completarlo y te llegará la confirmación por correo.';
 		}
 
 		function vistaDatos() {
@@ -281,7 +336,7 @@
 				comentario, pagos(), terminos(),
 				h('div', { class: 'nres-trampa', 'aria-hidden': 'true' }, h('label', {}, 'Sitio web', h('input', { name: 'sitio_web', tabindex: '-1', autocomplete: 'off' }))),
 				h('p', { class: 'nres-suave' }, notaPago()),
-				pie(h('button', { type: 'submit', class: 'nres-boton nres-enviar', disabled: e.enviando }, e.enviando ? 'Un momento…' : e.servicio.gratis ? 'Confirmar hora' : cfg.directo ? 'Pagar ' + e.servicio.precio : 'Ir a pagar'), cfg.directo && !e.servicio.gratis))];
+				cierre(h('button', { type: 'submit', class: 'nres-boton nres-enviar', disabled: e.enviando }, e.enviando ? 'Un momento…' : e.servicio.gratis ? 'Confirmar hora' : 'Ir a pagar')))];
 		}
 
 		function pintar(foco) {
@@ -290,6 +345,7 @@
 			// Mientras carga un mes se mantiene el alto, para que la página no salte.
 			app.style.minHeight = e.paso === 'fecha' && !e.dias && app.offsetHeight ? app.offsetHeight + 'px' : '';
 			var vista = { servicio: vistaServicio, profesional: vistaProfesional, fecha: vistaFecha, datos: vistaDatos }[e.paso]();
+			if (e.enCurso) vista = vistaEnCurso();
 			vista.splice(1, 0, e.error && h('p', { class: 'nres-aviso', role: 'alert' }, e.error));
 			app.replaceChildren(h('div', { class: 'nres-marco' }, vista));
 			if (foco) {

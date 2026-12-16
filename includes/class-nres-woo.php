@@ -22,6 +22,7 @@ class NRES_Woo {
 		// Checkout.
 		add_filter( 'woocommerce_available_payment_gateways', array( __CLASS__, 'filtrar_pagos' ), 99 );
 		add_filter( 'woocommerce_checkout_fields', array( __CLASS__, 'simplificar_checkout' ), 99 );
+		add_filter( 'woocommerce_checkout_get_value', array( __CLASS__, 'completar_checkout' ), 99, 2 );
 		add_action( 'woocommerce_checkout_create_order_line_item', array( __CLASS__, 'guardar_en_pedido' ), 10, 3 );
 		add_action( 'woocommerce_checkout_order_created', array( __CLASS__, 'vincular' ) );
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( __CLASS__, 'vincular' ) );
@@ -216,6 +217,52 @@ class NRES_Woo {
 		return array_diff_key( WC()->payment_gateways()->get_available_payment_gateways(), array_flip( (array) NRES_Datos::ajuste( 'pagos_bloqueados' ) ) );
 	}
 
+	/** En el checkout aparecen los datos que la persona ya escribió en la agenda. */
+	public static function completar_checkout( $valor, $campo ) {
+		if ( null !== $valor && '' !== $valor ) {
+			return $valor;
+		}
+		$ids = 0 === strpos( (string) $campo, 'billing_' ) ? self::reservas_en_carro() : array();
+		$r   = $ids ? NRES_Reservas::obtener( end( $ids ) ) : null;
+		if ( ! $r ) {
+			return $valor;
+		}
+		$partes = preg_split( '/\s+/', $r->nombre, 2 );
+		$datos  = array(
+			'billing_first_name' => $partes[0],
+			'billing_last_name'  => $partes[1] ?? '',
+			'billing_email'      => $r->email,
+			'billing_phone'      => $r->telefono,
+		);
+		return ! empty( $datos[ $campo ] ) ? $datos[ $campo ] : $valor;
+	}
+
+	/**
+	 * Listas que otros plugins agregan al checkout (por ejemplo, boleta o factura): se usa la opción que
+	 * el checkout trae marcada, para que el pedido quede igual que si la persona hubiera pasado por ahí.
+	 */
+	private static function listas_por_defecto( array $datos ) {
+		foreach ( WC()->checkout()->get_checkout_fields() as $grupo => $campos ) {
+			if ( ! in_array( $grupo, array( 'billing', 'order' ), true ) ) {
+				continue;
+			}
+			foreach ( (array) $campos as $clave => $c ) {
+				if ( isset( $datos[ $clave ] ) || ! in_array( $c['type'] ?? '', array( 'select', 'radio' ), true ) || empty( $c['options'] ) ) {
+					continue;
+				}
+				$opciones = array_map( 'strval', array_keys( $c['options'] ) );
+				$valor    = (string) ( $c['default'] ?? '' );
+				if ( '' === $valor && 'select' === $c['type'] ) {
+					$valor = $opciones[0]; // Lo que el navegador deja marcado.
+				}
+				if ( '' !== $valor && in_array( $valor, $opciones, true ) ) {
+					$datos[ $clave ] = $valor;
+				}
+			}
+		}
+		return $datos;
+	}
+
 	private static function solo_horas() {
 		$horas = count( self::reservas_en_carro() );
 		return $horas && count( WC()->cart->get_cart() ) === $horas;
@@ -246,6 +293,10 @@ class NRES_Woo {
 			'ship_to_different_address' => false,
 			'terms'              => 1,
 		);
+		$datos = self::listas_por_defecto( $datos );
+		foreach ( $datos as $k => $v ) {
+			$_POST[ $k ] = is_bool( $v ) ? (int) $v : wp_slash( (string) $v ); // Muchos plugins leen el formulario en vez de $datos.
+		}
 		$id    = WC()->checkout()->create_order( $datos );
 		$order = is_wp_error( $id ) ? null : wc_get_order( $id );
 		if ( ! $order ) {
@@ -288,7 +339,7 @@ class NRES_Woo {
 		if ( ! self::solo_horas() ) {
 			return $campos;
 		}
-		foreach ( array( 'company', 'address_1', 'address_2', 'city', 'state', 'postcode' ) as $c ) {
+		foreach ( array( 'company', 'address_1', 'address_2', 'address_3', 'city', 'state', 'postcode' ) as $c ) {
 			unset( $campos['billing'][ 'billing_' . $c ] );
 		}
 		unset( $campos['order']['order_comments'] );

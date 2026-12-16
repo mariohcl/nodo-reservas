@@ -42,3 +42,9 @@
 .nres-admin .nres-bloqueo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; padding: 10px 14px; max-width: 980px; background: #fff; border: 1px solid #dcdcde; border-radius: 6px; box-sizing: border-box; }
 .nres-admin .nres-otra { margin-right: 12px; }
 @media (max-width: 600px) { .nres-admin .nres-fila-dia { flex-direction: column; } }
+.nres-admin .nres-iconos { display: flex; flex-wrap: wrap; gap: 6px; max-width: 640px; }
+.nres-admin .nres-iconos input { position: absolute; opacity: 0; }
+.nres-admin .nres-iconos span { display: grid; place-items: center; width: 46px; height: 46px; background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; color: #3c434a; cursor: pointer; }
+.nres-admin .nres-iconos span:hover { border-color: #2271b1; }
+.nres-admin .nres-iconos :checked + span { border-color: #2271b1; background: #2271b1; color: #fff; }
+.nres-admin .nres-iconos :focus-visible + span { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2271b1; }

@@ -378,6 +378,11 @@ class NRES_Admin {
 		}
 		echo '</datalist><p class="description">Opcional. Agrupa los servicios en la agenda.</p></td></tr>';
 		echo '<tr><th><label for="descripcion">Descripción breve</label></th><td><textarea class="large-text" rows="2" id="descripcion" name="descripcion">' . esc_textarea( $s->descripcion ) . '</textarea></td></tr>';
+		echo '<tr><th>Ícono</th><td><div class="nres-iconos"><label title="Automático"><input type="radio" name="icono" value=""' . checked( '', (string) ( $s->icono ?? '' ), false ) . '><span class="nres-auto">Auto</span></label>';
+		foreach ( NRES_Iconos::todos() as $k => $ic ) {
+			echo '<label title="' . esc_attr( $ic[0] ) . '"><input type="radio" name="icono" value="' . esc_attr( $k ) . '" aria-label="' . esc_attr( $ic[0] ) . '"' . checked( $k, (string) ( $s->icono ?? '' ), false ) . '><span>' . NRES_Iconos::svg( $k ) . '</span></label>'; // phpcs:ignore WordPress.Security.EscapeOutput -- SVG fijo del plugin.
+		}
+		echo '</div><p class="description">Se muestra junto al servicio en la agenda. "Auto" elige uno según el nombre.</p></td></tr>';
 		echo '<tr><th><label for="duracion">Duración</label></th><td><input type="number" class="small-text" id="duracion" name="duracion" min="5" max="720" step="5" required value="' . (int) $s->duracion . '"> minutos</td></tr>';
 		echo '<tr><th><label for="pausa">Pausa después</label></th><td><input type="number" class="small-text" id="pausa" name="pausa" min="0" max="240" step="5" value="' . (int) $s->pausa . '"> minutos<p class="description">Tiempo libre antes de la siguiente atención.</p></td></tr>';
 		echo '<tr><th><label for="precio">Precio</label></th><td><input type="number" id="precio" name="precio" min="0" step="' . ( wc_get_price_decimals() ? '0.01' : '1' ) . '" required value="' . esc_attr( $precio ) . '"> ' . esc_html( get_woocommerce_currency() ) . '<p class="description">Se cobra este monto exacto. Con 0 la hora se confirma sin pago.</p></td></tr>';
@@ -402,6 +407,7 @@ class NRES_Admin {
 			'nombre'      => self::txt( 'nombre' ),
 			'categoria'   => self::txt( 'categoria' ),
 			'descripcion' => sanitize_textarea_field( wp_unslash( $_POST['descripcion'] ?? '' ) ),
+			'icono'       => isset( NRES_Iconos::todos()[ self::txt( 'icono' ) ] ) ? self::txt( 'icono' ) : '',
 			'duracion'    => min( 720, max( 5, absint( $_POST['duracion'] ?? 60 ) ) ),
 			'pausa'       => min( 240, absint( $_POST['pausa'] ?? 0 ) ),
 			'precio'      => max( 0, (float) self::txt( 'precio' ) ),
@@ -1017,7 +1023,7 @@ class NRES_Admin {
 		}
 		echo '<p class="description">Solo afecta a compras que incluyen una hora. La tienda sigue igual.</p></td></tr>';
 		$num( 'retencion', 'Guardar la hora mientras se paga', 'minutos', 'Si no paga en ese plazo, la hora se libera sola.', 5, 120 );
-		echo '<tr><th>Compra</th><td><label class="nres-check"><input type="checkbox" name="una_por_compra" value="1"' . checked( $a['una_por_compra'], 1, false ) . '> Una sola hora por compra (si elige otra, reemplaza la anterior)</label><label class="nres-check"><input type="checkbox" name="pago_directo" value="1"' . checked( $a['pago_directo'], 1, false ) . '> Pagar directo desde la agenda, sin pasar por el checkout</label><label class="nres-check"><input type="checkbox" name="checkout_simple" value="1"' . checked( $a['checkout_simple'], 1, false ) . '> Si se pasa por el checkout, no pedir dirección cuando solo se compra una hora</label><p class="description">Pagar directo evita escribir los datos dos veces. Desmárcalo solo si necesitas pedir algo más en el checkout, como RUT para factura o un cupón.</p></td></tr></tbody></table>';
+		echo '<tr><th>Compra</th><td><label class="nres-check"><input type="checkbox" name="una_por_compra" value="1"' . checked( $a['una_por_compra'], 1, false ) . '> Una sola hora por compra. Si la persona dejó una sin pagar, la agenda le avisa y puede ir al carrito o elegir otra en su reemplazo</label><label class="nres-check"><input type="checkbox" name="pago_directo" value="1"' . checked( $a['pago_directo'], 1, false ) . '> Pagar directo desde la agenda, sin pasar por el checkout</label><label class="nres-check"><input type="checkbox" name="checkout_simple" value="1"' . checked( $a['checkout_simple'], 1, false ) . '> Si se pasa por el checkout, no pedir dirección cuando solo se compra una hora</label><p class="description">Pagar directo evita escribir los datos dos veces. Desmárcalo solo si necesitas pedir algo más en el checkout, como RUT para factura o un cupón.</p></td></tr></tbody></table>';
 
 		echo '<h2>Agenda</h2><table class="form-table"><tbody>';
 		$opciones = array( '0' => 'Sin mínimo: hasta que empiece la hora' );
